@@ -1,0 +1,35 @@
+{
+  "targets": [
+    {
+      "label": "듄-파트 3 · 용산 IMAX",
+      "movNo": "여기에_영화번호",
+      "siteNo": "0013",
+      "siteNm": "CGV 용산아이파크몰",
+      "screen_match": "IMAX",
+      "days_ahead": 21,
+      "lookahead_pad": 3
+    }
+  ],
+
+  "interval_seconds": 60,
+  "request_gap_seconds": 1.0,
+  "full_scan_every_n_cycles": 10,
+  "alert_after_consecutive_failures": 3,
+
+  "notify": {
+    "new_showtime": true,
+    "seats_freed": true,
+    "seats_freed_when_prev_at_or_below": 10,
+    "seats_freed_min_gain": 1,
+    "seats_freed_cooldown_seconds": 600
+  },
+
+  "telegram": {
+    "bot_token": "",
+    "chat_id": ""
+  },
+  "ntfy": {
+    "server": "https://ntfy.sh",
+    "topic": ""
+  }
+}
