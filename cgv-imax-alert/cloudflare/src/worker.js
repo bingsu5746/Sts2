@@ -283,18 +283,89 @@ export function summarizeOpens(log) {
   };
 }
 
+function renderStatsHtml(s) {
+  const bar = (n, max) => {
+    const pct = max ? Math.round((n / max) * 100) : 0;
+    return `<div class="bar-wrap"><div class="bar" style="width:${pct}%"></div><span class="cnt">${n}</span></div>`;
+  };
+  const hourRows = Object.entries(s.byHour).map(([h, n]) =>
+    `<tr><td>${h}</td><td>${bar(n, Math.max(...Object.values(s.byHour)))}</td></tr>`).join("");
+  const dayOrder = "일월화수목금토".split("").filter((d) => s.byWeekday[d]);
+  const dayRows = dayOrder.map((d) =>
+    `<tr><td>${d}요일</td><td>${bar(s.byWeekday[d], Math.max(...Object.values(s.byWeekday)))}</td></tr>`).join("");
+  const recentRows = s.recent.map((r) => `<li>${r}</li>`).join("");
+
+  return `<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CGV IMAX 오픈 통계</title>
+<style>
+  :root { --bg:#0f1117; --card:#1a1d27; --accent:#e53935; --text:#e8eaf0; --sub:#8b90a0; --bar:#e53935; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; padding:1.5rem 1rem 3rem; max-width:640px; margin:0 auto; }
+  h1 { font-size:1.3rem; font-weight:700; margin-bottom:.3rem; }
+  .sub { color:var(--sub); font-size:.8rem; margin-bottom:1.5rem; }
+  .cards { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; margin-bottom:1.5rem; }
+  .card { background:var(--card); border-radius:.75rem; padding:1rem 1.25rem; }
+  .card-label { font-size:.7rem; color:var(--sub); text-transform:uppercase; letter-spacing:.05em; margin-bottom:.25rem; }
+  .card-value { font-size:2rem; font-weight:700; color:var(--accent); }
+  .card-unit { font-size:.9rem; color:var(--sub); }
+  section { background:var(--card); border-radius:.75rem; padding:1rem 1.25rem; margin-bottom:1rem; }
+  h2 { font-size:.85rem; color:var(--sub); text-transform:uppercase; letter-spacing:.05em; margin-bottom:.75rem; }
+  table { width:100%; border-collapse:collapse; }
+  td { padding:.35rem 0; vertical-align:middle; }
+  td:first-child { width:3.5rem; font-size:.85rem; white-space:nowrap; }
+  .bar-wrap { display:flex; align-items:center; gap:.5rem; }
+  .bar { height:14px; background:var(--bar); border-radius:3px; min-width:3px; transition:width .3s; }
+  .cnt { font-size:.8rem; color:var(--sub); }
+  ul { list-style:none; padding:0; }
+  li { font-size:.8rem; color:var(--sub); padding:.2rem 0; border-bottom:1px solid #ffffff0a; font-variant-numeric:tabular-nums; }
+  li:last-child { border-bottom:none; }
+  .note { font-size:.72rem; color:var(--sub); margin-top:.5rem; opacity:.7; }
+  .empty { color:var(--sub); font-size:.85rem; text-align:center; padding:1rem 0; }
+</style>
+</head>
+<body>
+<h1>CGV IMAX 오픈 통계</h1>
+<p class="sub">1분마다 감시 중 · 감지 시각은 실제 오픈보다 최대 1분 늦을 수 있습니다</p>
+<div class="cards">
+  <div class="card"><div class="card-label">감지한 오픈 횟수</div><div class="card-value">${s.opens}<span class="card-unit">회</span></div></div>
+  <div class="card"><div class="card-label">감지한 회차 수</div><div class="card-value">${s.showtimes}<span class="card-unit">건</span></div></div>
+</div>
+<section>
+  <h2>시간대별</h2>
+  ${s.opens ? `<table>${hourRows}</table>` : '<p class="empty">아직 데이터 없음</p>'}
+</section>
+<section>
+  <h2>요일별</h2>
+  ${s.opens ? `<table>${dayRows}</table>` : '<p class="empty">아직 데이터 없음</p>'}
+</section>
+<section>
+  <h2>최근 감지 기록 (최대 20건)</h2>
+  ${s.recent.length ? `<ul>${recentRows}</ul>` : '<p class="empty">아직 데이터 없음</p>'}
+  <p class="note">${s.note}</p>
+</section>
+</body>
+</html>`;
+}
+
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(runCycle(env, new Date(event.scheduledTime)).catch((e) => console.log(`예상치 못한 오류: ${e.stack || e}`)));
   },
 
-  // GET /stats?key=STATS_KEY  → 오픈 시각 통계 (STATS_KEY 시크릿을 설정했을 때만)
+  // GET /stats?key=STATS_KEY  → 오픈 시각 통계 HTML (STATS_KEY 시크릿을 설정했을 때만)
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname !== "/stats" || !env.STATS_KEY || url.searchParams.get("key") !== env.STATS_KEY) {
       return new Response("Not found", { status: 404 });
     }
     const log = (await env.STATE.get("opens", "json")) || [];
-    return Response.json(summarizeOpens(log), { headers: { "Cache-Control": "no-store" } });
+    const s = summarizeOpens(log);
+    return new Response(renderStatsHtml(s), {
+      headers: { "Content-Type": "text/html;charset=UTF-8", "Cache-Control": "no-store" },
+    });
   },
 };
