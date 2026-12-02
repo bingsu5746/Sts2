@@ -1,0 +1,42 @@
+name = "cgv-imax-alert"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+# 1분마다 실행 (Cloudflare cron 의 최소 간격)
+[triggers]
+crons = ["* * * * *"]
+
+# `npx wrangler kv namespace create STATE` 결과로 나온 id 를 넣으세요.
+[[kv_namespaces]]
+binding = "STATE"
+id = "여기에_KV_ID"
+
+[observability]
+enabled = true
+
+# 감시 대상. 토큰 같은 비밀값은 여기 넣지 말고 `npx wrangler secret put` 으로 넣습니다.
+[vars]
+CONFIG = '''
+{
+  "targets": [
+    {
+      "label": "듄-파트 3 · 용산 IMAX",
+      "movNo": "여기에_영화번호",
+      "siteNo": "0013",
+      "siteNm": "CGV 용산아이파크몰",
+      "screen_match": "IMAX",
+      "days_ahead": 21,
+      "lookahead_pad": 3
+    }
+  ],
+  "full_scan_every_n_minutes": 10,
+  "alert_after_consecutive_failures": 3,
+  "notify": {
+    "new_showtime": true,
+    "seats_freed": true,
+    "seats_freed_when_prev_at_or_below": 10,
+    "seats_freed_min_gain": 1,
+    "seats_freed_cooldown_seconds": 600
+  }
+}
+'''
